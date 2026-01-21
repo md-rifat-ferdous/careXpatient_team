@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1768703731132,
+      "tag": "0000_happy_gauntlet",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1768703788865,
+      "tag": "0001_flippant_terrax",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1768703994220,
+      "tag": "0002_colorful_sage",
+      "breakpoints": true
+    }
+  ]
+}
