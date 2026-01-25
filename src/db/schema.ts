@@ -142,11 +142,25 @@ export const transactions = mysqlTable("transaction", {
     createdAt: timestamp("createdAt", { mode: "date", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`),
 });
 
+// Lab Services
+export const labServices = mysqlTable("lab_service", {
+    id: varchar("id", { length: 255 }).primaryKey().notNull(),
+    labId: varchar("labId", { length: 255 }).notNull(),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    price: double("price").notNull(),
+    testDuration: int("testDuration"), // in minutes
+    isActive: boolean("isActive").default(true).notNull(),
+    createdAt: timestamp("createdAt", { mode: "date", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`),
+    updatedAt: timestamp("updatedAt", { mode: "date", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).onUpdateNow(),
+});
+
 // Lab Tests
 export const labTests = mysqlTable("lab_test", {
     id: varchar("id", { length: 255 }).primaryKey().notNull(),
     patientId: varchar("patientId", { length: 255 }).notNull(),
     labId: varchar("labId", { length: 255 }).notNull(),
+    serviceId: varchar("serviceId", { length: 255 }),
     testName: varchar("testName", { length: 255 }).notNull(),
     testDate: datetime("testDate", { mode: "date" }).notNull(),
     status: varchar("status", { length: 255 }).default("PENDING").notNull(),
@@ -155,6 +169,7 @@ export const labTests = mysqlTable("lab_test", {
     remarks: text("remarks"),
     price: double("price").notNull(),
     createdAt: timestamp("createdAt", { mode: "date", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`),
+    updatedAt: timestamp("updatedAt", { mode: "date", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).onUpdateNow(),
 });
 
 // Prescriptions
@@ -198,8 +213,9 @@ export const doctorProfilesRelations = relations(doctorProfiles, ({ one }) => ({
     user: one(users, { fields: [doctorProfiles.userId], references: [users.id] }),
 }));
 
-export const labProfilesRelations = relations(labProfiles, ({ one }) => ({
+export const labProfilesRelations = relations(labProfiles, ({ one, many }) => ({
     user: one(users, { fields: [labProfiles.userId], references: [users.id] }),
+    services: many(labServices),
 }));
 
 export const appointmentsRelations = relations(appointments, ({ one }) => ({
@@ -212,4 +228,15 @@ export const transactionsRelations = relations(transactions, ({ one }) => ({
     patient: one(users, { fields: [transactions.patientId], references: [users.id], relationName: "PatientTransactions" }),
     provider: one(users, { fields: [transactions.providerId], references: [users.id], relationName: "ProviderTransactions" }),
     appointment: one(appointments, { fields: [transactions.bookingId], references: [appointments.id] }),
+}));
+
+export const labServicesRelations = relations(labServices, ({ one, many }) => ({
+    lab: one(labProfiles, { fields: [labServices.labId], references: [labProfiles.id] }),
+    labTests: many(labTests),
+}));
+
+export const labTestsRelations = relations(labTests, ({ one }) => ({
+    patient: one(users, { fields: [labTests.patientId], references: [users.id] }),
+    lab: one(users, { fields: [labTests.labId], references: [users.id] }),
+    service: one(labServices, { fields: [labTests.serviceId], references: [labServices.id] }),
 }));

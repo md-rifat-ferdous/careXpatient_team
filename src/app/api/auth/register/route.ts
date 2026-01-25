@@ -58,7 +58,8 @@ export async function POST(req: Request) {
                 specialties: "[]",
                 qualifications: "",
                 location: "",
-                consultationFee: 0,
+                consultationFee: 500, // Default consultation fee in BDT
+                videoFee: 750, // Default video consultation fee
             });
         } else if (role === "LAB") {
             await db.insert(labProfiles).values({

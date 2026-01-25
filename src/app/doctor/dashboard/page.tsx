@@ -3,25 +3,50 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 
+interface DoctorStats {
+    todayCount: number;
+    totalCount: number;
+    pendingCount: number;
+    todayEarnings: number;
+    pendingBalance: number;
+    totalEarnings: number;
+    schedule: Array<{
+        id: string;
+        time: string;
+        patient: string;
+        type: string;
+        status: string;
+    }>;
+}
+
 export default function DoctorDashboard() {
     const { data: session } = useSession();
-    const [stats, setStats] = useState<any>(null);
+    const [stats, setStats] = useState<DoctorStats | null>(null);
     const [loading, setLoading] = useState(true);
 
+    const fetchStats = async () => {
+        try {
+            const res = await fetch("/api/doctor/stats");
+            const data: DoctorStats = await res.json();
+            setStats(data);
+        } catch (error) {
+            console.error("Error fetching stats:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const res = await fetch("/api/doctor/stats");
-                const data = await res.json();
-                setStats(data);
-            } catch (error) {
-                console.error("Error fetching stats:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
         fetchStats();
+        // Auto-refresh every 30 seconds
+        const interval = setInterval(fetchStats, 30000);
+        return () => clearInterval(interval);
     }, []);
+
+    const handleRefresh = async () => {
+        setLoading(true);
+        await fetchStats();
+    };
 
     if (loading) return <div className="p-20 text-center animate-pulse">Loading dashboard...</div>;
     if (!stats) return <div className="p-20 text-center">Failed to load dashboard data.</div>;
@@ -41,12 +66,37 @@ export default function DoctorDashboard() {
                 <div className="flex items-center gap-4 bg-emerald-50 dark:bg-emerald-900/20 p-6 rounded-[2rem] border border-emerald-100 dark:border-emerald-900/30">
                     <div className="flex flex-col">
                         <span className="text-[10px] uppercase font-black text-emerald-600/60 dark:text-emerald-400/60 tracking-widest">Today&apos;s Earnings</span>
-                        <span className="text-3xl font-black text-emerald-700 dark:text-emerald-400">৳{stats.todayEarnings}</span>
+                        <span className="text-3xl font-black text-emerald-700 dark:text-emerald-400">৳{stats.todayEarnings.toFixed(2)}</span>
                     </div>
-                    <div className="size-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                        <span className="material-symbols-outlined">payments</span>
-                    </div>
+                    <button 
+                        onClick={handleRefresh}
+                        className="size-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 hover:bg-emerald-600 transition-all"
+                    >
+                        <span className="material-symbols-outlined">refresh</span>
+                    </button>
                 </div>
+            </div>
+
+            {/* Earnings Breakdown Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <EarningsCard 
+                    label="Today's Earnings" 
+                    amount={stats.todayEarnings} 
+                    icon="today" 
+                    color="emerald"
+                />
+                <EarningsCard 
+                    label="Pending Balance" 
+                    amount={stats.pendingBalance} 
+                    icon="hourglass_bottom" 
+                    color="amber"
+                />
+                <EarningsCard 
+                    label="Total Earnings" 
+                    amount={stats.totalEarnings} 
+                    icon="trending_up" 
+                    color="blue"
+                />
             </div>
 
             {/* Stats Grid */}
@@ -100,7 +150,7 @@ export default function DoctorDashboard() {
 
                         <div className="space-y-4">
                             {stats.schedule?.length > 0 ? (
-                                stats.schedule.map((item: any, idx: number) => (
+                                stats.schedule.map((item, idx: number) => (
                                     <div key={idx} className="flex items-center justify-between p-5 rounded-[1.5rem] bg-slate-50/50 dark:bg-slate-900/50 border border-slate-50 dark:border-slate-800/50 hover:border-primary/30 transition-all group">
                                         <div className="flex items-center gap-6">
                                             <div className="text-center w-20">
@@ -198,5 +248,40 @@ function QuickActionButton({ icon, label }: { icon: string; label: string }) {
             <span className="material-symbols-outlined text-primary group-hover:scale-110 transition-transform">{icon}</span>
             <span className="text-[9px] font-black uppercase tracking-tight">{label}</span>
         </button>
+    );
+}
+function EarningsCard({ label, amount, icon, color }: { label: string; amount: number; icon: string; color: string }) {
+    const colorConfig: Record<string, { bg: string; text: string; icon: string }> = {
+        emerald: {
+            bg: "bg-emerald-50 dark:bg-emerald-900/20",
+            text: "text-emerald-700 dark:text-emerald-400",
+            icon: "text-emerald-600 dark:text-emerald-400"
+        },
+        amber: {
+            bg: "bg-amber-50 dark:bg-amber-900/20",
+            text: "text-amber-700 dark:text-amber-400",
+            icon: "text-amber-600 dark:text-amber-400"
+        },
+        blue: {
+            bg: "bg-blue-50 dark:bg-blue-900/20",
+            text: "text-blue-700 dark:text-blue-400",
+            icon: "text-blue-600 dark:text-blue-400"
+        }
+    };
+
+    const config = colorConfig[color] || colorConfig.blue;
+
+    return (
+        <div className={`${config.bg} p-6 rounded-[2rem] border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-lg transition-all`}>
+            <div className="flex items-center gap-4">
+                <div className={`size-12 rounded-2xl ${config.bg} flex items-center justify-center`}>
+                    <span className={`material-symbols-outlined ${config.icon}`}>{icon}</span>
+                </div>
+                <div className="flex flex-col">
+                    <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">{label}</span>
+                    <span className={`text-2xl font-black ${config.text} leading-none`}>৳{amount.toFixed(2)}</span>
+                </div>
+            </div>
+        </div>
     );
 }

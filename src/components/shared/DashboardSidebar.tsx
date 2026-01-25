@@ -33,6 +33,7 @@ const labItems: SidebarItem[] = [
     { icon: "queue", label: "Test Queue", href: "/lab/queue" },
     { icon: "upload_file", label: "Upload Reports", href: "/lab/upload" },
     { icon: "inventory", label: "Inventory", href: "/lab/inventory" },
+    { icon: "payments", label: "Earnings", href: "/lab/earnings" },
 ];
 
 const adminItems: SidebarItem[] = [

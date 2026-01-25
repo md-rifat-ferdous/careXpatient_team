@@ -2,6 +2,12 @@
 
 import { useState, useEffect } from "react";
 
+interface Toast {
+    id: string;
+    message: string;
+    type: "success" | "error" | "info";
+}
+
 export default function DoctorAppointmentsPage() {
     const [appointments, setAppointments] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -10,6 +16,15 @@ export default function DoctorAppointmentsPage() {
     const [rejectModalOpen, setRejectModalOpen] = useState(false);
     const [rejectionReason, setRejectionReason] = useState("");
     const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+    const [toasts, setToasts] = useState<Toast[]>([]);
+
+    const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
+        const id = Math.random().toString(36).substr(2, 9);
+        setToasts(prev => [...prev, { id, message, type }]);
+        setTimeout(() => {
+            setToasts(prev => prev.filter(t => t.id !== id));
+        }, 3000);
+    };
 
     const fetchAppointments = async () => {
         try {
@@ -17,9 +32,12 @@ export default function DoctorAppointmentsPage() {
             const data = await res.json();
             if (res.ok) {
                 setAppointments(data);
+            } else {
+                showToast("Failed to load appointments", "error");
             }
         } catch (error) {
             console.error("Error fetching appointments:", error);
+            showToast("Error loading appointments", "error");
         } finally {
             setLoading(false);
         }
@@ -27,6 +45,9 @@ export default function DoctorAppointmentsPage() {
 
     useEffect(() => {
         fetchAppointments();
+        // Auto-refresh every 10 seconds to sync with patient changes
+        const interval = setInterval(fetchAppointments, 10000);
+        return () => clearInterval(interval);
     }, []);
 
     const handleStatusUpdate = async (id: string, newStatus: string) => {
@@ -56,11 +77,18 @@ export default function DoctorAppointmentsPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ status, reason }),
             });
+            
+            const data = await res.json();
+            
             if (res.ok) {
+                showToast(`Appointment ${status.toLowerCase()} successfully!`, "success");
                 await fetchAppointments();
+            } else {
+                showToast(data.error || "Failed to update appointment", "error");
             }
         } catch (error) {
             console.error("Error updating status:", error);
+            showToast("Error updating appointment", "error");
         } finally {
             setUpdating(null);
         }
@@ -208,6 +236,27 @@ export default function DoctorAppointmentsPage() {
                         <p className="text-slate-500 font-bold">No appointments found for this category.</p>
                     </div>
                 )}
+            </div>
+
+            {/* Toast Notifications */}
+            <div className="fixed bottom-6 right-6 z-50 space-y-3 pointer-events-none">
+                {toasts.map(toast => (
+                    <div
+                        key={toast.id}
+                        className={`pointer-events-auto px-6 py-4 rounded-xl shadow-lg text-sm font-bold animate-in fade-in slide-in-from-right duration-300 flex items-center gap-3 ${
+                            toast.type === "success"
+                                ? "bg-green-500 text-white"
+                                : toast.type === "error"
+                                ? "bg-red-500 text-white"
+                                : "bg-blue-500 text-white"
+                        }`}
+                    >
+                        <span className="material-symbols-outlined text-base">
+                            {toast.type === "success" ? "check_circle" : toast.type === "error" ? "error" : "info"}
+                        </span>
+                        {toast.message}
+                    </div>
+                ))}
             </div>
         </div>
     );

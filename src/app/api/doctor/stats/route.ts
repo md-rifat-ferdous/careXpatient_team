@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/db";
-import { appointments, transactions, users } from "@/db/schema";
-import { eq, sql, and } from "drizzle-orm";
+import { appointments, transactions, users, doctorProfiles } from "@/db/schema";
+import { eq, sql, and, gte, lt } from "drizzle-orm";
 
 export async function GET() {
     const session = await getServerSession(authOptions);
@@ -24,7 +24,8 @@ export async function GET() {
         const todayAppointments = await db.select().from(appointments).where(
             and(
                 eq(appointments.doctorId, doctorId),
-                sql`${appointments.appointmentDate} >= ${today} AND ${appointments.appointmentDate} < ${tomorrow}`
+                gte(appointments.appointmentDate, today),
+                lt(appointments.appointmentDate, tomorrow)
             )
         );
 
@@ -39,15 +40,33 @@ export async function GET() {
             )
         );
 
-        // 4. Today's Earnings
-        const todayEarnings = await db.select({ total: sql<number>`sum(${transactions.netPayout})` }).from(transactions).where(
+        // 4. Today's Earnings (only PAID transactions)
+        // Get all PAID transactions for this doctor and calculate today's earnings
+        const paidTransactionsResult = await db.select().from(transactions).where(
             and(
                 eq(transactions.providerId, doctorId),
-                eq(transactions.status, "SUCCESS") // Only successful payments
+                eq(transactions.status, "PAID")
             )
         );
+        
+        // Filter for today's transactions (comparing dates in JS to handle timezone properly)
+        const todayEarningsValue = paidTransactionsResult
+            .filter(t => {
+                if (!t.createdAt) return false;
+                const txDate = new Date(t.createdAt);
+                txDate.setHours(0, 0, 0, 0);
+                return txDate.getTime() === today.getTime();
+            })
+            .reduce((sum, t) => sum + (t.netPayout || 0), 0);
+        
+        const todayEarnings = [{ total: todayEarningsValue }];
 
-        // 5. Recent Appointments for Schedule
+        // 5. Get Doctor Profile for Pending & Total Earnings
+        const doctorProfile = await db.query.doctorProfiles.findFirst({
+            where: eq(doctorProfiles.userId, doctorId),
+        });
+
+        // 6. Recent Appointments for Schedule
         const scheduleData = await db
             .select({
                 appointment: appointments,
@@ -63,7 +82,9 @@ export async function GET() {
             todayCount: todayAppointments.length,
             totalCount: totalApps[0]?.count || 0,
             pendingCount: pendingApps[0]?.count || 0,
-            todayEarnings: todayEarnings[0]?.total || 0,
+            todayEarnings: Number(todayEarnings[0]?.total) || 0,
+            pendingBalance: Number(doctorProfile?.pendingBalance) || 0,
+            totalEarnings: Number(doctorProfile?.totalEarnings) || 0,
             schedule: scheduleData.map(s => ({
                 id: s.appointment.id,
                 time: s.appointment.appointmentDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
                         .where(eq(appointments.id, transaction.bookingId));
                 }
 
-                // 3. Increment Provider's Pending Balance
+                // 3. Increment Provider's Pending Balance & Total Earnings
                 if (transaction.providerId) {
                     const provider = await tx.query.users.findFirst({
                         where: eq(users.id, transaction.providerId),
@@ -43,12 +43,18 @@ export async function POST(request: Request) {
 
                     if (provider?.role === "DOCTOR" && provider.doctorProfile) {
                         await tx.update(doctorProfiles)
-                            .set({ pendingBalance: sql`${doctorProfiles.pendingBalance} + ${transaction.netPayout}` })
-                            .where(eq(doctorProfiles.id, provider.doctorProfile.id));
+                            .set({ 
+                                pendingBalance: sql`${doctorProfiles.pendingBalance} + ${transaction.netPayout}`,
+                                totalEarnings: sql`${doctorProfiles.totalEarnings} + ${transaction.netPayout}`
+                            })
+                            .where(eq(doctorProfiles.userId, transaction.providerId));
                     } else if (provider?.role === "LAB" && provider.labProfile) {
                         await tx.update(labProfiles)
-                            .set({ pendingBalance: sql`${labProfiles.pendingBalance} + ${transaction.netPayout}` })
-                            .where(eq(labProfiles.id, provider.labProfile.id));
+                            .set({ 
+                                pendingBalance: sql`${labProfiles.pendingBalance} + ${transaction.netPayout}`,
+                                totalEarnings: sql`${labProfiles.totalEarnings} + ${transaction.netPayout}`
+                            })
+                            .where(eq(labProfiles.userId, transaction.providerId));
                     }
                 }
             });

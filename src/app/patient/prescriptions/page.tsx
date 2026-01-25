@@ -1,39 +1,59 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-const prescriptions = [
-    {
-        id: "1",
-        doctor: "Dr. Ayesha Rahman",
-        specialty: "Cardiologist",
-        chamber: "Dhaka Medical College",
-        date: { day: "15", month: "Nov", year: "2023" },
-        status: "Active",
-        diagnosis: "Hypertension",
-        medications: ["Bisoprolol 5mg", "Amlodipine 5mg"],
-        verified: true,
-    },
-    {
-        id: "2",
-        doctor: "Dr. Rafiqul Islam",
-        specialty: "General Physician",
-        chamber: "Popular Diagnostic",
-        date: { day: "20", month: "Oct", year: "2023" },
-        status: "Archived",
-        diagnosis: "Seasonal Flu",
-        medications: ["Paracetamol 500mg", "Fexofenadine 120mg"],
-        verified: false,
-    },
-];
+interface Medicine {
+  name: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+}
+
+interface Prescription {
+  id: string;
+  doctor: string;
+  specialty: string;
+  medicines: Medicine[];
+  instructions: string;
+  date: string;
+  status: string;
+  verified: boolean;
+  symptoms: string;
+}
 
 export default function PrescriptionsPage() {
-    const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
+  const [loading, setLoading] = useState(true);
 
-    const filteredPrescriptions = prescriptions.filter(p =>
-        p.doctor.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.diagnosis.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+  useEffect(() => {
+    fetchPrescriptions();
+  }, []);
+
+  const fetchPrescriptions = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/patient/prescriptions");
+      const data = await res.json();
+
+      if (res.ok) {
+        setPrescriptions(data.prescriptions || []);
+      } else {
+        console.error("Error fetching prescriptions:", data.error);
+      }
+    } catch (error) {
+      console.error("Error:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredPrescriptions = prescriptions.filter(
+    (p) =>
+      p.doctor.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.specialty?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.medicines.some((m) => m.name.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
     return (
         <div className="flex flex-col gap-8">
@@ -76,14 +96,27 @@ export default function PrescriptionsPage() {
 
             {/* Prescriptions List */}
             <div className="flex flex-col gap-4">
-                {filteredPrescriptions.length > 0 ? (
+                {loading ? (
+                    <div className="text-center py-20 bg-white dark:bg-[#1a2636] rounded-[2rem] border border-dashed border-slate-200 dark:border-slate-800">
+                        <span className="material-symbols-outlined text-4xl text-slate-300 mb-4 block animate-spin">
+                            hourglass_empty
+                        </span>
+                        <p className="text-slate-500 font-bold">Loading prescriptions...</p>
+                    </div>
+                ) : filteredPrescriptions.length > 0 ? (
                     filteredPrescriptions.map((p) => (
                         <PrescriptionCard key={p.id} prescription={p} />
                     ))
                 ) : (
                     <div className="text-center py-20 bg-white dark:bg-[#1a2636] rounded-[2rem] border border-dashed border-slate-200 dark:border-slate-800">
-                        <span className="material-symbols-outlined text-4xl text-slate-300 mb-4">search_off</span>
-                        <p className="text-slate-500 font-bold">No prescriptions found matching your search.</p>
+                        <span className="material-symbols-outlined text-4xl text-slate-300 mb-4 block">
+                            search_off
+                        </span>
+                        <p className="text-slate-500 font-bold">
+                            {prescriptions.length === 0
+                                ? "No prescriptions found"
+                                : "No prescriptions matching your search."}
+                        </p>
                     </div>
                 )}
             </div>
@@ -92,7 +125,14 @@ export default function PrescriptionsPage() {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function PrescriptionCard({ prescription: p }: { prescription: any }) {
+function PrescriptionCard({ prescription: p }: { prescription: Prescription }) {
+    const [expanded, setExpanded] = useState(false);
+
+    const dateObj = new Date(p.date);
+    const day = dateObj.getDate();
+    const month = dateObj.toLocaleString("default", { month: "short" });
+    const year = dateObj.getFullYear();
+
     return (
         <div className="bg-white dark:bg-[#1a2636] rounded-[2rem] border border-slate-100 dark:border-slate-800 p-6 flex flex-col md:flex-row gap-6 items-start md:items-center shadow-sm hover:border-primary/50 hover:shadow-xl hover:shadow-blue-500/5 transition-all group cursor-pointer relative overflow-hidden">
             <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -102,9 +142,9 @@ function PrescriptionCard({ prescription: p }: { prescription: any }) {
                 ? "bg-blue-50 border-blue-100 text-primary dark:bg-blue-900/20 dark:border-transparent dark:text-blue-400"
                 : "bg-slate-50 border-slate-100 text-slate-400 dark:bg-slate-800/50 dark:border-transparent"
                 }`}>
-                <span className="text-2xl md:text-3xl font-black leading-none tracking-tighter">{p.date.day}</span>
-                <span className="text-[10px] font-black uppercase tracking-widest">{p.date.month}</span>
-                <span className="text-[10px] font-bold md:mt-1 opacity-70">{p.date.year}</span>
+                <span className="text-2xl md:text-3xl font-black leading-none tracking-tighter">{day}</span>
+                <span className="text-[10px] font-black uppercase tracking-widest">{month}</span>
+                <span className="text-[10px] font-bold md:mt-1 opacity-70">{year}</span>
             </div>
 
             <div className="flex-1 min-w-0 flex flex-col gap-3 w-full">
@@ -114,7 +154,7 @@ function PrescriptionCard({ prescription: p }: { prescription: any }) {
                             <h3 className="text-xl font-black text-text-main dark:text-white truncate">{p.doctor}</h3>
                             {p.verified && <span className="material-symbols-outlined text-primary text-lg">verified</span>}
                         </div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 font-bold mt-0.5 truncate">{p.specialty} • {p.chamber}</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 font-bold mt-0.5 truncate">{p.specialty || "General Physician"}</p>
                     </div>
                     <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${p.status === "Active"
                         ? "bg-green-100/50 text-green-700 dark:bg-green-900/40 dark:text-green-300"
@@ -125,24 +165,45 @@ function PrescriptionCard({ prescription: p }: { prescription: any }) {
                     </span>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 text-xs font-bold text-slate-600 dark:text-slate-400 border border-slate-100 dark:border-slate-800/50">
-                        <span className="material-symbols-outlined text-[16px]">diagnosis</span>
-                        {p.diagnosis}
+                {p.symptoms && (
+                    <div className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 text-xs font-bold text-slate-600 dark:text-slate-400 border border-slate-100 dark:border-slate-800/50">
+                        <span className="material-symbols-outlined text-[14px] mr-1.5 align-text-bottom">diagnosis</span>
+                        {p.symptoms}
                     </div>
-                    {p.medications.map((med: string) => (
-                        <div key={med} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 text-xs font-bold text-slate-600 dark:text-slate-400 border border-slate-100 dark:border-slate-800/50">
-                            <span className="material-symbols-outlined text-[16px]">medication</span>
-                            {med}
+                )}
+
+                {/* Medicines preview or expanded view */}
+                <div className="flex flex-wrap gap-2">
+                    {p.medicines.slice(0, expanded ? p.medicines.length : 2).map((med, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 text-xs font-bold text-slate-600 dark:text-slate-400 border border-slate-100 dark:border-slate-800/50">
+                            <span className="material-symbols-outlined text-[14px]">medication</span>
+                            <span>{med.name}</span>
+                            <span className="text-slate-400">({med.dosage})</span>
                         </div>
                     ))}
+                    {!expanded && p.medicines.length > 2 && (
+                        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 text-xs font-bold text-primary border border-slate-100 dark:border-slate-800/50">
+                            +{p.medicines.length - 2} more
+                        </div>
+                    )}
                 </div>
+
+                {expanded && p.instructions && (
+                    <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-900/40">
+                        <p className="text-xs font-bold text-blue-700 dark:text-blue-400 mb-1">Instructions</p>
+                        <p className="text-sm text-slate-700 dark:text-slate-300">{p.instructions}</p>
+                    </div>
+                )}
             </div>
 
-            <div className="w-full md:w-auto mt-2 md:mt-0 flex shrink-0">
-                <button className="w-full md:w-auto flex items-center justify-center gap-3 bg-primary/10 hover:bg-primary text-primary hover:text-white px-6 py-4 rounded-2xl text-xs font-black uppercase tracking-widest transition-all shadow-sm">
-                    <span className="material-symbols-outlined text-[20px]">visibility</span>
-                    View
+            <div className="w-full md:w-auto flex gap-2 shrink-0">
+                <button 
+                    onClick={() => setExpanded(!expanded)}
+                    className="flex-1 md:flex-none flex items-center justify-center gap-3 bg-primary/10 hover:bg-primary text-primary hover:text-white px-6 py-4 rounded-2xl text-xs font-black uppercase tracking-widest transition-all shadow-sm">
+                    <span className="material-symbols-outlined text-[20px]">
+                        {expanded ? "unfold_less" : "expand_more"}
+                    </span>
+                    {expanded ? "Show Less" : "View Details"}
                 </button>
             </div>
         </div>
